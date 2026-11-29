@@ -1113,7 +1113,7 @@ function pvpUpdateCountdown(){
  if(overlay.hidden)overlay.hidden=false;
  if(pvp.countdownPhase!==label){
   pvp.countdownPhase=label;
-  const number=$('#pvpCountdownNumber');number.textContent=label;number.classList.remove('pop','start');
+  const number=$('#pvpCountdownNumber');number.textContent=label==='START'?appText('시작','Start'):label;number.classList.remove('pop','start');
   void number.offsetWidth;number.classList.add('pop');if(label==='START')number.classList.add('start');
  }
 }

@@ -129,7 +129,6 @@ async function handler(context) {
   if (!env.MATCH_DB) return json({ error: 'Cloudflare D1 바인딩 MATCH_DB가 필요합니다.', code: 'DB_NOT_CONFIGURED' }, 503);
   try {
     const db = env.MATCH_DB;
-    await init(db);
     if (request.method === 'GET') {
       const u = new URL(request.url);
       if (u.searchParams.get('health') === '1') return json({ ok: true, service: 'sudoku-pages-matchmaker' });
@@ -138,17 +137,20 @@ async function handler(context) {
         const key=new Request(new URL('/api/match?count=1',u.origin));
         const cached=cache&&await cache.match(key);
         if(cached)return json(await cached.json());
+        await init(db);
         const row=await db.prepare("SELECT COUNT(*) AS waiting FROM sudoku_match_queue WHERE state='waiting' AND expires_at>?").bind(Date.now()).first();
         const data={waiting:row.waiting};
         if(cache)context.waitUntil(cache.put(key,Response.json(data,{headers:{'Cache-Control':'public, max-age=15'}})));
         return json(data);
       }
+      await init(db);
       return await status(db, u.searchParams.get('token') || '');
     }
     if (request.method === 'POST') {
       if (Number(request.headers.get('content-length') || 0) > 2048) return json({ error: '요청 크기 초과' }, 413);
       let data;
       try { data = await request.json(); } catch { return json({ error: 'JSON 형식이 올바르지 않습니다.' }, 400); }
+      if (data?.action === 'join' || data?.action === 'leave') await init(db);
       if (data?.action === 'join') return await join(db, data);
       if (data?.action === 'leave') return await leave(db, data.token);
       return json({ error: '지원하지 않는 요청입니다.' }, 400);

@@ -64,7 +64,8 @@ pvpShowOutcome=function(){
  const result=m.finished?pvpGameOutcome():'lose';
  const rank=multiRanking(m).find(row=>row.id===multiGroup()).rank;
  $('#pvpOutcomeCard').className='pvp-outcome-card '+result;
- $('#pvpOutcomeTitle').textContent=(m.format==='team4'?multiT('우리 팀 ','Your team '):'')+rankLabel(rank);
+ const place=['','1st','2nd','3rd','4th'][rank]||'#'+rank;
+ $('#pvpOutcomeTitle').textContent=multiT((m.format==='team4'?'우리 팀 ':'')+rank+'위',(m.format==='team4'?'Your team placed ':'You placed ')+place);
  $('#pvpOutcomeDetail').textContent=m.finished?rankingLines(m):multiT('하트를 모두 썼어요. 남은 경기를 관전할 수 있어요.','You’re out of hearts. You can watch the rest of the match.');
  $('#pvpOutcome [data-action="pvp-solo"]').hidden=!m.finished;
  $('#pvpOutcome [data-action="pvp-outcome-close"]').textContent=m.finished?multiT('결과 보기','View results'):multiT('관전하기','Spectate');
@@ -91,7 +92,7 @@ pvpRenderMatch=function(){
   const label=m.format==='team4'?multiT('팀 ','Team ')+(i+1):names;
   const hit=pvp.lastLifeLoss?.who===i && Date.now()-pvp.lastLifeLoss.at<750?pvp.lastLifeLoss.life:0;
   const rank=ranks.find(row=>row.id===i).rank;
-  return '<div class="multi-card '+(hit?'life-hit ':'')+(team===i?'mine':'')+' '+(m.format==='team4'?(i?'red':'blue'):'')+'"><div class="multi-card-top"><strong>'+label+'</strong><b>'+g.score.toLocaleString(window.SUDOKU_LANG==='en'?'en-US':'ko-KR')+' '+multiT('점','pts')+'</b></div>'+(m.format==='team4'?'<small>'+names+'</small>':'')+'<div class="pvp-hearts" role="img" aria-label="'+multiT('남은 하트 '+g.lives+'개',g.lives+' hearts left')+'">'+pvpHeartIcons(g.lives,m.maxLives,hit)+'</div><span class="multi-card-progress">'+rankLabel(rank)+' · '+g.correct+'/'+total+'</span></div>';
+  return '<div class="multi-card '+(hit?'life-hit ':'')+(team===i?'mine':'')+' '+(m.format==='team4'?(i?'red':'blue'):'')+'"><div class="multi-card-top"><strong>'+label+'</strong><b>'+g.score.toLocaleString(window.SUDOKU_LANG==='en'?'en-US':'ko-KR')+' '+multiT('점','pts')+'</b></div>'+(m.format==='team4'?'<small>'+names+'</small>':'')+'<div class="pvp-hearts" role="img" aria-label="'+multiT('남은 하트 '+g.lives+'개',g.lives+(g.lives===1?' heart left':' hearts left'))+'">'+pvpHeartIcons(g.lives,m.maxLives,hit)+'</div><span class="multi-card-progress">'+rankLabel(rank)+' · '+g.correct+'/'+total+'</span></div>';
  }).join('');
  const teamInfo=m.format==='team4'?'<p class="multi-team-info">'+multiT('팀원 두 명이 같은 판과 정답·점수·하트를 공유하며 동시에 풀 수 있습니다.','Both teammates solve the same board at once, sharing answers, points and hearts.')+'</p>':'';
  const digits=Array.from({length:9},(_,i)=>'<button class="key" type="button" data-action="pvp-digit" data-digit="'+(i+1)+'" '+(ready?'':'disabled')+'>'+(i+1)+'</button>').join('');
