@@ -130,8 +130,14 @@ mateAdResult(nativeAd.token,'unavailable');check(!hint.disabled,'hint re-enabled
 loseTimeAttackLife(3);showGameOver();
 document.querySelector('[data-action="time-catalog"]').click();
 check(state.view==='catalog' && timeMode() && document.querySelector('#gameOver').hidden,'choose another puzzle from time attack');
+const lost=runOf('b002'),finalTime=lost.finalMs;
+openGame('b099');
+check(document.querySelector('#gameOver').hidden && !runOf('b099'),'unplayed puzzle stays fresh');
 openGame('b002');
-check(!runOf('b002') && document.querySelector('[data-action="time-start"]') && !document.querySelector('[data-ad-slot="board"]'),'reopen lost attempt at start');
+check(runOf('b002')===lost && lost.finalMs===finalTime && !document.querySelector('#gameOver').hidden,'reopen original game-over dialog');
+check(loadState().timeAttackRuns.b002.status==='lost' && lost.lives===0,'lost attempt survives navigation and storage');
+document.querySelector('[data-action="time-retry"]').click();
+check(runOf('b002').status==='running' && runOf('b002').lives===3 && document.querySelector('#gameOver').hidden,'retry starts a new attempt');
 check(state.progress.b002.notes[3]===64,'new time attack preserves practice');
 pvp.role='host';
 for(const [winner,kind,part,animation] of [[1,'lose','.flag-cloth','finish-unfurl'],[0,'win','.medal-face','medal-land'],[null,'tie','.tie-first','rings-meet']]){

@@ -140,7 +140,7 @@ async function handler(context) {
         await init(db);
         const row=await db.prepare("SELECT COUNT(*) AS waiting FROM sudoku_match_queue WHERE state='waiting' AND expires_at>?").bind(Date.now()).first();
         const data={waiting:row.waiting};
-        if(cache)context.waitUntil(cache.put(key,Response.json(data,{headers:{'Cache-Control':'public, max-age=2'}})));
+        if(cache)context.waitUntil(cache.put(key,Response.json(data,{headers:{'Cache-Control':'public, max-age=8'}})));
         return json(data);
       }
       await init(db);

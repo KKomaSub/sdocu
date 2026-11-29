@@ -363,7 +363,7 @@ document.addEventListener('visibilitychange',()=>{
  syncTapRoom();
  if(!document.hidden)appRefreshWaiting();
 });
-setInterval(appRefreshWaiting,3000);
+setInterval(appRefreshWaiting,10000);
 const initialRenderPvp=pvpRender;
 pvpRender=function(){
  initialRenderPvp();

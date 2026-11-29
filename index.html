@@ -292,11 +292,12 @@ function navUpdate(){
  });
 }
 function render(){
+ endGameOver();
  checkpointClocks();
  navUpdate();
  if(state.view==='home')renderHome();
  else if(state.view==='pvp')pvpRender();
- else if(state.view==='play')renderPlay();
+ else if(state.view==='play'){renderPlay();showGameOver()}
  else if(state.view==='catalog')renderCatalog();
  else if(state.view==='custom')renderCustom();
  else if(state.view==='history')renderHistory();
@@ -315,11 +316,7 @@ function switchView(view){
  if(state.view==='pvp'&&view!=='pvp')pvpConnectionClose();
  finishAppNavigation(view);
 }
-function prepareTimeAttack(id,mode){
- if(mode==='time'&&runOf(id)?.status==='lost')delete state.timeAttackRuns[id];
-}
 function finishAppNavigation(view){
- if(view==='play'&&state.view!=='play')prepareTimeAttack(state.activeId,state.playMode);
  hintPreview=null;
  state.view=view;
  persist();
@@ -332,7 +329,6 @@ function openGame(id,mode=DEFAULT_PLAY_MODE){
  const puz=getPuzzle(id);if(!puz){notify('문제를 찾을 수 없습니다.');return}
  if(state.view==='pvp')pvpConnectionClose();
  hintPreview=null;
- prepareTimeAttack(id,mode);
  state.activeId=id;state.view='play';state.playMode=mode;
  state.selected=Math.max(0,puz.givens.indexOf('0'));
  persist();render();window.scrollTo({top:0,behavior:'auto'});
@@ -406,12 +402,11 @@ function switchPlayMode(mode){
  if(mode===state.playMode)return;
  const id=state.activeId,run=runOf(id);
  function applyMode(){
-  prepareTimeAttack(id,mode);
   state.playMode=mode;
   checkpointClocks();
   hintPreview=null;
   persist();
-  renderPlay();
+  render();
  }
  if(timeMode()&&mode==='normal'&&run?.status==='running'){
   openDialog({
