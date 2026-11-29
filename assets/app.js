@@ -230,10 +230,10 @@ function appUpdateLobby(){
  $('.join-room')?.classList.toggle('nearby-room',Boolean(tapFilledCode));
 }
 async function appRefreshWaiting(){
- if(document.hidden||!(state.view==='home'||state.view==='pvp'&&pvp.mode==='random'))return;
+ if(document.hidden||!document.querySelector('[data-queue-count]'))return;
  if(!/^https?:$/.test(location.protocol)){appWaiting=null;appUpdateLobby();return}
  if(waitingRequest)return waitingRequest;
- if(Date.now()-lastWaitingCheck<20000)return;
+ if(Date.now()-lastWaitingCheck<2000)return;
  lastWaitingCheck=Date.now();
  waitingRequest=(async()=>{
   try{
@@ -363,7 +363,7 @@ document.addEventListener('visibilitychange',()=>{
  syncTapRoom();
  if(!document.hidden)appRefreshWaiting();
 });
-setInterval(appRefreshWaiting,25000);
+setInterval(appRefreshWaiting,3000);
 const initialRenderPvp=pvpRender;
 pvpRender=function(){
  initialRenderPvp();
