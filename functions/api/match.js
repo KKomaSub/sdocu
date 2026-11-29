@@ -15,7 +15,9 @@ function ensureOrigin(request) {
   const origin = request.headers.get('Origin');
   return !origin || origin === new URL(request.url).origin;
 }
+let initialized=false;
 async function init(db) {
+  if(initialized)return;
   await db.prepare(`CREATE TABLE IF NOT EXISTS sudoku_match_queue (
     token TEXT PRIMARY KEY,
     peer_id TEXT NOT NULL UNIQUE,
@@ -31,9 +33,13 @@ async function init(db) {
     created_at INTEGER NOT NULL
   )`).run();
   await db.prepare('CREATE INDEX IF NOT EXISTS sudoku_match_waiting_idx ON sudoku_match_queue (state, expires_at)').run();
+  initialized=true;
 }
+let lastCleanup=0;
 async function expire(db, now) {
-  await db.prepare('DELETE FROM sudoku_match_queue WHERE expires_at <= ?').bind(now).run();
+  if(now-lastCleanup<60000)return;
+  await db.prepare("DELETE FROM sudoku_match_queue WHERE state IN ('waiting','paired') AND expires_at <= ?").bind(now).run();
+  lastCleanup=now;
 }
 function asPair(row) {
   return { type: 'pair', role: row.role, peerId: row.matched_peer_id, name: row.matched_name, room: row.room };
@@ -71,7 +77,10 @@ async function join(db, body) {
   const token = crypto.randomUUID();
   const inserted = await db.prepare(`INSERT INTO sudoku_match_queue
     (token, peer_id, player_name, state, expires_at, created_at)
-    VALUES (?, ?, ?, 'waiting', ?, ?) ON CONFLICT(peer_id) DO NOTHING RETURNING token`)
+    VALUES (?, ?, ?, 'waiting', ?, ?) ON CONFLICT(peer_id) DO UPDATE SET
+    token=excluded.token, player_name=excluded.player_name, state='waiting', expires_at=excluded.expires_at,
+    created_at=excluded.created_at, matched_token=NULL, matched_peer_id=NULL, matched_name=NULL, role=NULL, room=NULL, host_ready=0
+    WHERE sudoku_match_queue.expires_at<=excluded.created_at RETURNING token`)
     .bind(token, peerId, name || '플레이어', now + DEFAULT_TTL, now).first();
   if (!inserted) return json({ error: '이미 대기열에 등록된 연결입니다.' }, 409);
   await pairWaiting(db, token, now);
@@ -80,23 +89,26 @@ async function join(db, body) {
 async function status(db, token) {
   if (!VALID_TOKEN.test(token)) return json({ error: '잘못된 대기열 토큰입니다.' }, 400);
   const now = Date.now();
-  await pairWaiting(db, token, now);
-  const row = await db.prepare('SELECT * FROM sudoku_match_queue WHERE token=? AND expires_at>?')
+  const row = await db.prepare(`SELECT q.state,q.role,q.matched_peer_id,q.matched_name,q.room,q.host_ready,q.expires_at,
+    host.host_ready AS partner_ready FROM sudoku_match_queue q LEFT JOIN sudoku_match_queue host
+    ON q.role='guest' AND host.token=q.matched_token AND host.matched_token=q.token
+    WHERE q.token=? AND q.expires_at>?`)
     .bind(token, now).first();
   if (!row) return json({ error: '대기열 등록이 만료되었습니다.' }, 410);
   if (row.state === 'paired') {
     if (row.role === 'host') {
-      await db.prepare("UPDATE sudoku_match_queue SET host_ready=1 WHERE token=? AND state='paired'")
+      if(!row.host_ready)await db.prepare("UPDATE sudoku_match_queue SET host_ready=1 WHERE token=? AND state='paired' AND host_ready=0")
         .bind(token).run();
       return json(asPair(row));
     }
-    const host = await db.prepare("SELECT host_ready FROM sudoku_match_queue WHERE token=? AND state='paired' AND matched_token=?")
-      .bind(row.matched_token, token).first();
-    if (!host?.host_ready) return json({ type: 'waiting' });
+    if (!row.partner_ready) return json({ type: 'waiting' });
     return json(asPair(row));
   }
-  await db.prepare("UPDATE sudoku_match_queue SET expires_at=? WHERE token=? AND state='waiting'")
-    .bind(now + DEFAULT_TTL, token).run();
+  if(row.expires_at-now<15000){
+    await db.prepare("UPDATE sudoku_match_queue SET expires_at=? WHERE token=? AND state='waiting' AND expires_at<=?")
+      .bind(now+DEFAULT_TTL,token,now+15000).run();
+    await pairWaiting(db,token,now);
+  }
   return json({ type: 'waiting' });
 }
 async function leave(db, token) {
@@ -122,9 +134,14 @@ async function handler(context) {
       const u = new URL(request.url);
       if (u.searchParams.get('health') === '1') return json({ ok: true, service: 'sudoku-pages-matchmaker' });
       if (u.searchParams.get('count') === '1') {
-        const row = await db.prepare("SELECT COUNT(*) AS waiting FROM sudoku_match_queue WHERE state='waiting' AND expires_at>?")
-          .bind(Date.now()).first();
-        return json({ waiting: row.waiting });
+        const cache=globalThis.caches?.default;
+        const key=new Request(new URL('/api/match?count=1',u.origin));
+        const cached=cache&&await cache.match(key);
+        if(cached)return json(await cached.json());
+        const row=await db.prepare("SELECT COUNT(*) AS waiting FROM sudoku_match_queue WHERE state='waiting' AND expires_at>?").bind(Date.now()).first();
+        const data={waiting:row.waiting};
+        if(cache)context.waitUntil(cache.put(key,Response.json(data,{headers:{'Cache-Control':'public, max-age=15'}})));
+        return json(data);
       }
       return await status(db, u.searchParams.get('token') || '');
     }

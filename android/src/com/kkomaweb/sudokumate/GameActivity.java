@@ -38,7 +38,10 @@ public final class GameActivity extends Activity {
             !"https".equals(uri.getScheme()) || !"/invite".equals(uri.getPath()) ||
             !(HOST.equals(uri.getHost()) || "스도쿠.kro.kr".equals(uri.getHost()))) return null;
         String code = uri.getQueryParameter("room");
-        return code != null && code.matches("[0-9]{4}") ? code : null;
+        String fragment = uri.getFragment();
+        if (code == null || !code.matches("[0-9]{4}")) return null;
+        if (fragment == null || fragment.isEmpty()) return code;
+        return fragment.matches("fp=[a-f0-9]{64}") ? code + "#" + fragment : null;
     }
 
     private void deliverInvite() {
@@ -108,7 +111,11 @@ public final class GameActivity extends Activity {
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onJsPrompt(WebView view,String url,String msg,String value,JsPromptResult result) {
-                if (PAGE.equals(url) && "sudoku:share".equals(msg) && value != null && value.matches("[0-9]{4}")) {
+                if (PAGE.equals(url) && "sudoku:language".equals(msg)) {
+                    result.confirm(getResources().getConfiguration().getLocales().get(0).getLanguage());
+                    return true;
+                }
+                if (PAGE.equals(url) && "sudoku:share".equals(msg) && value != null && value.matches("[0-9]{4}(?:#fp=[a-f0-9]{64})?")) {
                     Intent share = new Intent(Intent.ACTION_SEND).setType("text/plain");
                     share.putExtra(Intent.EXTRA_TEXT, "https://스도쿠.kro.kr/invite?room=" + value);
                     try {

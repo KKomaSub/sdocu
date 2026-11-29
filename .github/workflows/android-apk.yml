@@ -21,6 +21,7 @@ jobs:
           gradle-version: '8.13'
       - run: gradle -p android assembleRelease --console=plain
       - run: python3 android/qa/result-scenes.py
+      - run: python3 android/qa/duel-transport.py
       - uses: actions/upload-artifact@v4
         with:
           name: sudoku-mate-unsigned

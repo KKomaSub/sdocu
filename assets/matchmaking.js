@@ -33,12 +33,13 @@ function pagesMatched(result,peer,generation){
  pvpRandom.token=null;
  pvpRandom.autoStart=true;
  pvp.role=result.role;
+ pvpRandom.opponent=result.peerId;
  pvp.peerName=String(result.name||'상대').slice(0,20);
  pvp.conn='connecting';
  pvpRandomStop();
  if(result.role==='guest'){
   const dc=peer.connect(result.peerId,{reliable:true,serialization:'json'});
-  pvpBindChannel(dc);
+  pvpBindChannel(dc,peerPin(result.peerId));
  }
  pvpStatus('상대를 찾았습니다. 연결 중입니다.');
  pvpRandom.timeout=setTimeout(()=>{
@@ -61,6 +62,7 @@ async function pagesPoll(peer,generation){
   pvpRandomStop();pvp.conn='disconnected';pvpStatus('매칭 오류: '+err.message);
  }
 }
+function peerPin(peerId){return /^sm2-[a-f0-9]{64}$/.test(peerId)?peerId.slice(4):null}
 async function pvpRandomStart(){
  if(pvp.creating||pvpRandom.starting)return;
  if(!/^https?:$/.test(location.protocol)){
@@ -73,13 +75,13 @@ async function pvpRandomStart(){
  const generation=pvpRandom.generation;
  pvpStatus('대기열에 연결 중입니다.');
  try{
-  const Peer=await pvpLoadPeerJS();
+  const [Peer,identity]=await Promise.all([pvpLoadPeerJS(),duelIdentity()]);
   if(generation!==pvpRandom.generation||pvp.mode!=='random')return;
-  const peer=new Peer({config:{iceServers:PVP_ICE_SERVERS}});
+  const peer=new Peer('sm2-'+identity.pin,{secure:true,config:identity.config});
   pvp.peer=peer;
   peer.on('connection',conn=>{
-   if(pvp.peer!==peer||pvp.role!=='host'){conn.close();return;}
-   pvpBindChannel(conn);
+   if(pvp.peer!==peer||pvp.role!=='host'||conn.peer!==pvpRandom.opponent){conn.close();return;}
+   pvpBindChannel(conn,peerPin(conn.peer));
   });
   peer.on('open',async()=>{
    if(generation!==pvpRandom.generation||pvp.peer!==peer)return;
@@ -96,7 +98,11 @@ async function pvpRandomStart(){
     pvpRandom.token=joined.token;pvp.conn='matching';
     appRefreshWaiting();
     pvpStatus('상대를 기다리는 중입니다.');
-    pvpRandom.heartbeat=setInterval(()=>pagesPoll(peer,generation),2500);
+    const poll=async()=>{
+     await pagesPoll(peer,generation);
+     if(generation===pvpRandom.generation && pvpRandom.token)pvpRandom.heartbeat=setTimeout(poll,5000);
+    };
+    pvpRandom.heartbeat=setTimeout(poll,1000);
    }catch(err){
     if(generation!==pvpRandom.generation)return;
     pvpRandomStop();pvp.conn='disconnected';pvpStatus('매칭 오류: '+err.message);

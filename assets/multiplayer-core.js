@@ -5,7 +5,7 @@ const multiFormats={solo2:{count:2,team:false,ko:'2인 개인전',en:'2-player d
 pvp.format=pvp.format||'solo2';
 const multiT=(ko,en)=>window.SUDOKU_LANG==='en'?en:ko;
 const multiFormatTitle=f=>multiFormats[f]?(window.SUDOKU_LANG==='en'?multiFormats[f].en:multiFormats[f].ko):f;
-const multiWire=(dc,payload)=>{if(!dc?.open)return false;try{dc.send(JSON.stringify(payload));return true}catch(e){return false}};
+const multiWire=duelSend;
 const multiGroup=()=>pvp.match?.players[multi.seat]?.team;
 const multiRand=n=>{if(n<2)return 0;const a=new Uint32Array(1),size=4294967296,cap=size-size%n;let v;do{crypto.getRandomValues(a);v=a[0]}while(v>=cap);return v%n};
 function multiShuffle(values){const a=[...values];for(let i=a.length-1;i>0;i--){const j=multiRand(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -36,12 +36,12 @@ function multiHostChannel(dc){
  let seat=-1;
  dc.on('data',data=>{
   if(!multi.active||!multi.host)return;
-  let msg;try{msg=typeof data==='string'?JSON.parse(data):data}catch(e){return}
+  let msg;try{msg=duelRead(dc,data)}catch(e){return}
   if(!msg||typeof msg!=='object')return;
   if(msg.type==='hello'&&seat===-1){
-   if(pvp.match){multiWire(dc,{type:'multi-error',text:multiT('이미 시작한 방입니다.','Match already started.')});dc.close();return}
+   if(pvp.match){multiWire(dc,{type:'multi-error',code:'started',text:'이미 시작한 방입니다.'});dc.close();return}
    const open=Array.from({length:multiFormats[multi.format].count-1},(_,i)=>i+1).find(i=>!multi.channels.has(i));
-   if(open===undefined){multiWire(dc,{type:'multi-error',text:multiT('방이 가득 찼습니다.','Room full.')});dc.close();return}
+   if(open===undefined){multiWire(dc,{type:'multi-error',code:'full',text:'방이 가득 찼습니다.'});dc.close();return}
    seat=open;multi.channels.set(seat,dc);multi.names[seat]=String(msg.name||'Player').slice(0,20);
    multiLobby();
    if(multi.names.filter(Boolean).length===multiFormats[multi.format].count&&!multi.scheduled){
@@ -66,8 +66,8 @@ async function multiCreateRoom(){
  multi.active=true;multi.host=true;multi.format=pvp.format;multi.seat=0;multi.names=[pvp.name];
  pvpStatus(multiT('방 생성 중','Creating room...'));
  try{
-  const Peer=await pvpLoadPeerJS();if(!multi.active||!multi.host||!pvp.creating)return;
-  registerFriendRoom(Peer,multiLobby,multiHostChannel);
+  const [Peer,identity]=await Promise.all([pvpLoadPeerJS(),duelIdentity()]);if(!multi.active||!multi.host||!pvp.creating)return;
+  registerFriendRoom(Peer,multiLobby,multiHostChannel,identity);
  }catch(e){pvp.creating=false;pvp.conn='disconnected';pvpStatus(multiT('연결 준비에 실패했습니다.','Connection preparation failed.'))}
 }
 function multiSnapshot(event='',hit=null){
@@ -197,7 +197,7 @@ pvpReceived=function(m){
   multi.active=true;multi.host=false;multi.format=m.format;multi.seat=m.seat;multi.names=Array.isArray(m.players)?m.players:[];
   pvp.mode='friend';pvp.conn='waiting';pvpRender();return;
  }
- if(m?.type==='multi-error'&&pvp.role==='guest'){notify(m.text||'Room error');return}
+ if(m?.type==='multi-error'&&pvp.role==='guest'){const full=m.code==='full'||['Room full.','방이 가득 찼습니다.'].includes(m.text);notify(full?multiT('방이 가득 찼어요.','This room is full.'):multiT('이미 시작한 대결이에요.','This match has already started.'));return}
  if(m?.type==='multi-start'&&pvp.role==='guest'){
   if(!multiValid(m.match)||!multi.active||multi.seat>=m.match.players.length)return;
   pvp.match=m.match;multi.format=m.match.format;multi.pending=false;multi.saved=false;multi.notes={};

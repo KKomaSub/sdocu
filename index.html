@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f4f5fa"><title>스도쿠 메이트</title>
 <link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./assets/mate-192.png"><link rel="apple-touch-icon" href="./assets/mate-192.png">
-<script>(function(){const prefs=navigator.languages?.[0]||navigator.language||"en";const locale=/^ko(?:-|$)/i.test(prefs)?"ko":"en";document.documentElement.lang=locale;document.documentElement.dataset.siteLang=locale;window.SUDOKU_LANG=locale;if(locale==="en")document.title="Sudoku Mate"})();</script>
+<script>(function(){const prefs=(window.MATE_ANDROID&&window.prompt("sudoku:language",""))||navigator.languages?.[0]||navigator.language||"en";const locale=/^ko(?:-|$)/i.test(prefs)?"ko":"en";document.documentElement.lang=locale;document.documentElement.dataset.siteLang=locale;window.SUDOKU_LANG=locale;if(locale==="en"){document.title="Sudoku Mate";document.querySelector('link[rel="manifest"]').href="./manifest.en.webmanifest"}})();</script>
 <script src="./assets/i18n.js"></script><script src="./assets/keyboard-guide.js"></script>
 <style>html[data-site-lang="en"]:not([data-site-ready="1"]) body{visibility:hidden!important}
 :root{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Noto Sans KR","Apple SD Gothic Neo",sans-serif;color:#1c2941;background:#f3f6fb;color-scheme:light;-webkit-tap-highlight-color:transparent}
@@ -170,7 +170,7 @@ dialog{border:1px solid #dfe8f5;background:#fff;padding:22px;border-radius:18px;
   <h2 id="gameOverTitle">하트를 모두 썼어요</h2>
   <div class="result-time"><span>풀이 시간</span><strong id="gameOverTime"></strong></div>
 
-  <div class="gameover-actions"><button class="ad-offer" id="reviveAdBtn" data-ad-slot="result" type="button" data-action="ad-revive">광고로 하트 +1</button><button class="primary" data-action="time-retry">다시 도전하기</button><button class="ghost" data-action="time-normal">연습 모드</button></div>
+  <div class="gameover-actions"><button class="ad-offer" id="reviveAdBtn" data-ad-slot="result" type="button" data-action="ad-revive">광고로 하트 +1</button><button class="primary" data-action="time-retry">다시 도전하기</button><button class="ghost" data-action="time-catalog">다른 문제 풀기</button></div>
  </div>
 </div>
 <div id="selfAdOverlay" class="self-video-ad" role="dialog" aria-modal="true" aria-labelledby="selfAdLabel" hidden><div class="self-ad-top"><strong id="selfAdLabel">자체 홍보 영상</strong><button type="button" data-action="ad-cancel" class="self-ad-close" aria-label="영상 닫기">✕</button></div><video id="selfAdVideo" playsinline preload="auto" muted disablepictureinpicture controlslist="nodownload noplaybackrate nofullscreen" aria-label="스도쿠 홍보 영상"></video><div class="self-ad-bottom"><div class="self-ad-progress"><div id="selfAdProgress"></div></div></div></div>
@@ -242,7 +242,19 @@ let hintPreview=null;
 function persist(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));storageReady=true}catch(e){storageReady=false}updateStorageBadge()}
 function updateStorageBadge(){}
 const getLevel=n=>LEVELS.find(l=>n>=l.start&&n<=l.end);
-function getPuzzle(id){if(/^b\d{3}$/.test(id)){let n=+id.slice(1);if(n>=1&&n<=300){let v=BUILTINS[n-1],lv=getLevel(n);return {id,number:n,title:`${n}번 퍼즐`,givens:v[0],solution:v[1],level:lv.key,levelName:lv.name,builtin:true}}}let v=state.custom.find(p=>p.id===id);if(v)return {id,title:v.name,givens:v.givens,solution:null,level:'custom',levelName:'내 문제',builtin:false};v=state.duelPuzzles?.find(p=>p.id===id);if(v)return {id,title:v.name,givens:v.givens,solution:null,level:'pvp',levelName:'대결 퍼즐',builtin:false};return null}
+function archivedDuelTitle(name){
+ const formats=Object.values(multiFormats);
+ for(const format of formats){
+  for(const prefix of [format.ko,format.en]){
+   if(name.startsWith(prefix+' ')){
+    const level=name.slice(prefix.length+1);
+    return appText(format.ko,format.en)+' · '+window.SUDOKU_I18N.translate(level);
+   }
+  }
+ }
+ return window.SUDOKU_I18N.translate(name);
+}
+function getPuzzle(id){if(/^b\d{3}$/.test(id)){let n=+id.slice(1);if(n>=1&&n<=300){let v=BUILTINS[n-1],lv=getLevel(n);return {id,number:n,title:window.SUDOKU_LANG==='en'?`Puzzle ${n}`:`${n}번 퍼즐`,givens:v[0],solution:v[1],level:lv.key,levelName:lv.name,builtin:true}}}let v=state.custom.find(p=>p.id===id);if(v)return {id,title:v.name,givens:v.givens,solution:null,level:'custom',levelName:'내 문제',builtin:false};v=state.duelPuzzles?.find(p=>p.id===id);if(v)return {id,title:archivedDuelTitle(v.name),givens:v.givens,solution:null,level:'pvp',levelName:'대결 퍼즐',builtin:false};return null}
 if(!getPuzzle(state.activeId))state.activeId='b001';
 if(!state.progress[state.activeId] && getPuzzle(state.activeId).givens[state.selected]!=='0'){let first=getPuzzle(state.activeId).givens.indexOf('0');if(first>=0)state.selected=first}
 state.view='home'; // Saved progress is available from the puzzle picker.
@@ -676,10 +688,10 @@ function renderHistory(){
  const attacks=Object.entries(state.timeAttackBests).filter(([id,r])=>!!getPuzzle(id)).sort((a,b)=>b[1].at-a[1].at);
  const duels=[...(state.pvpHistory||[])].sort((a,b)=>b.at-a.at);
  const empty=(title,caption)=>`<div class="empty"><strong>${title}</strong>${caption}</div>`;
- const recentBody=recent.length?historyPreviewList('recent',recent,v=>`<div><b>● ${escapeHtml(v.puz.title)}</b><span>${v.at?dateDisplay(v.at):'진행 중'} ${v.mode==='time'?appText('타임어택','Time attack'):appText('연습 모드','Practice mode')} · ${v.puz.levelName}</span></div><button class="secondary compact" data-action="open-game" data-mode="${v.mode}" data-id="${escapeHtml(v.id)}">이어 풀기</button>`):empty('진행 중인 문제가 없습니다','새 문제를 시작하면 여기에 표시됩니다.');
- const completedBody=completed.length?`<div class="history-list">${completed.map(v=>{let exists=!!getPuzzle(v.id);return `<article class="history-item"><div><b>✓ ${escapeHtml(v.title)}</b><span>${dateDisplay(v.at)} ${v.level==='custom'?'내 문제':'기본 문제'}</span></div><button class="${exists?'secondary':'ghost'} compact" data-action="open-game" data-mode="${v.mode}" data-id="${escapeHtml(v.id)}" ${exists?'':'disabled'}>${exists?'다시 보기':'삭제됨'}</button></article>`}).join('')}</div>`:empty('아직 완료한 문제가 없습니다','문제를 모두 맞히면 기록됩니다.');
+ const recentBody=recent.length?historyPreviewList('recent',recent,v=>`<div><b>● ${escapeHtml(v.puz.title)}</b><span>${v.at?dateDisplay(v.at):'진행 중'} ${v.mode==='time'?appText('타임어택','Time attack'):appText('연습 모드','Practice mode')} · ${window.SUDOKU_I18N.translate(v.puz.levelName)}</span></div><button class="secondary compact" data-action="open-game" data-mode="${v.mode}" data-id="${escapeHtml(v.id)}">이어 풀기</button>`):empty('진행 중인 문제가 없습니다','새 문제를 시작하면 여기에 표시됩니다.');
+ const completedBody=completed.length?`<div class="history-list">${completed.map(v=>{let exists=!!getPuzzle(v.id);return `<article class="history-item"><div><b>✓ ${escapeHtml(getPuzzle(v.id)?.title||v.title)}</b><span>${dateDisplay(v.at)} ${v.level==='custom'?appText('내 문제','Custom puzzle'):appText('기본 문제','Built-in puzzle')}</span></div><button class="${exists?'secondary':'ghost'} compact" data-action="open-game" data-mode="${v.mode}" data-id="${escapeHtml(v.id)}" ${exists?'':'disabled'}>${exists?'다시 보기':'삭제됨'}</button></article>`}).join('')}</div>`:empty('아직 완료한 문제가 없습니다','문제를 모두 맞히면 기록됩니다.');
  const attackBody=attacks.length?`<div class="history-list">${attacks.map(([id,r])=>`<article class="history-item history-time-clear"><div><span class="history-gold-label">★ 타임어택 완료</span><b>${escapeHtml(getPuzzle(id)?.title||r.title)}</b><span>${dateDisplay(r.at)}</span></div><div class="history-time-result"><strong>${formatElapsed(r.bestMs)}</strong><button class="secondary compact" data-action="open-game" data-mode="time" data-id="${escapeHtml(id)}">다시 보기</button></div></article>`).join('')}</div>`:empty('아직 완주한 타임어택이 없어요','타임어택을 완주하면 여기에 표시됩니다.');
- const duelBody=duels.length?historyPreviewList('duels',duels,v=>`<div><b class="${v.result==='승리'?'history-duel-win':v.result==='패배'?'history-duel-lose':''}">${escapeHtml(v.result)} ${escapeHtml(v.opponent)} 상대</b><span>${dateDisplay(v.at)} ${escapeHtml(PVP_LEVELS[v.level]?.name||'대결')} ${v.score} : ${v.otherScore}</span></div>${v.soloId&&getPuzzle(v.soloId)?`<button class="secondary compact" data-action="pvp-history-solo" data-id="${escapeHtml(v.soloId)}">이어 풀기</button>`:''}`):empty('대결 기록이 없습니다','첫 대결을 마치면 결과를 볼 수 있어요.');
+ const duelBody=duels.length?historyPreviewList('duels',duels,v=>`<div><b class="${v.result==='승리'?'history-duel-win':v.result==='패배'?'history-duel-lose':''}">${window.SUDOKU_I18N.translate(v.result)} · <span data-no-translate>${escapeHtml(v.opponent==='상대 팀'||v.opponent==='Opposing team'?appText('상대 팀','Opposing team'):v.opponent)}</span></b><span>${dateDisplay(v.at)} ${escapeHtml(window.SUDOKU_I18N.translate(PVP_LEVELS[v.level]?.name||'대결'))} ${v.score} : ${v.otherScore}</span></div>${v.soloId&&getPuzzle(v.soloId)?`<button class="secondary compact" data-action="pvp-history-solo" data-id="${escapeHtml(v.soloId)}">이어 풀기</button>`:''}`):empty('대결 기록이 없습니다','첫 대결을 마치면 결과를 볼 수 있어요.');
  $('#main').innerHTML=`<section class="panel"><div class="section-header"><div><h2 class="panel-title">완료 기록</h2></div>${guideButton()}</div><div class="history-accordion-list">${historyAccordion('recent','최근 풀던 문제',recent.length,recentBody,true)}${historyAccordion('completed','완료한 문제',completed.length,completedBody)}${historyAccordion('time','타임어택',attacks.length,attackBody)}${historyAccordion('pvp','대결 기록',duels.length,duelBody)}</div></section>`;
 }
 function beginEditor(id){let p=id?state.custom.find(x=>x.id===id):null;if(id&&!p)return notify('문제를 찾을 수 없습니다.');state.editor=p?{id:p.id,name:p.name,givens:p.givens,selected:p.givens.indexOf('0')>=0?p.givens.indexOf('0'):0,difficulty:'medium'}:{id:null,name:`${window.SUDOKU_LANG==='en'?'My Sudoku':'내 스도쿠'} ${state.custom.length+1}`,givens:EMPTY,selected:0,difficulty:'medium'};state.view='editor';persist();render();window.scrollTo({top:0,behavior:'auto'})}
@@ -727,7 +739,7 @@ case 'mode-normal':switchPlayMode('normal');break;
 case 'mode-time':switchPlayMode('time');break;
 case 'time-start':startTimeAttack();break;
 case 'time-retry':retryTimeAttack();break;
-case 'time-normal':endGameOver();switchPlayMode('normal');break;
+case 'time-catalog':endGameOver();catalogQuery='';switchView('catalog');break;
 case 'ad-hint':requestNativeAd('hint',el);break;
 case 'ad-revive':requestRewardAd('revive',el);break;
 case 'ad-cancel':stopSelfVideoAd();break;
@@ -795,7 +807,7 @@ function pvpShowOutcome(){const m=pvp.match;if(!m?.finished)return;$('#pvpOutcom
  if(pvp.outcomeShown===m.id)return;
  pvp.outcomeShown=m.id;const result=pvpGameOutcome();const card=$('#pvpOutcomeCard');card.className='pvp-outcome-card '+result;
  $('#pvpOutcomeTitle').textContent=result==='win'?'승리!':result==='lose'?'패배':'무승부';
- const me=m.players[pvpLocalIdx()],op=m.players[pvpOtherIdx()];$('#pvpOutcomeDetail').textContent=`${pvpGameReason(m,pvpLocalIdx())}\n나 ${me.score}점  상대 ${op.score}점`;
+ const me=m.players[pvpLocalIdx()],op=m.players[pvpOtherIdx()];$('#pvpOutcomeDetail').textContent=`${window.SUDOKU_I18N.translate(pvpGameReason(m,pvpLocalIdx()))}\n${appText(`나 ${me.score}점 · 상대 ${op.score}점`,`You: ${me.score} · Opponent: ${op.score}`)}`;
  pvpConfetti(result==='win');
  screen.hidden=false;
 }
@@ -831,11 +843,12 @@ function pvpStopTransport(keepMatch=false){resumeFriendRoom=()=>{};pvpHideCountd
  if(!keepMatch){pvp.match=null;pvp.solution=null;pvp.role=null;pvp.roomCode='';pvp.joinCode='';pvp.mode='choice'}
  if(state.view==='pvp')pvpRender()
 }
-function pvpShareURL(){return /^\d{4}$/.test(pvp.roomCode)?'https://스도쿠.kro.kr/invite?room='+pvp.roomCode:''}
+function inviteSuffix(){return pvp.hostPin?'#fp='+pvp.hostPin:''}
+function pvpShareURL(){return /^\d{4}$/.test(pvp.roomCode)?'https://스도쿠.kro.kr/invite?room='+pvp.roomCode+inviteSuffix():''}
 async function shareRoom(){
  const url=pvpShareURL();
  if(!url)return;
- if(window.MATE_ANDROID && window.prompt('sudoku:share',pvp.roomCode)==='ok')return;
+ if(window.MATE_ANDROID && window.prompt('sudoku:share',pvp.roomCode+inviteSuffix())==='ok')return;
  if(navigator.share){
   try{await navigator.share({title:appText('스도쿠 친구 대결','Sudoku duel'),url});return}
   catch(error){if(error.name==='AbortError')return}
@@ -852,7 +865,7 @@ function pvpConnectionClose(){resumeFriendRoom=()=>{};pvpHideCountdown();pvp.aut
  pvp.dc=null;pvp.peer=null;
  if(dc)try{dc.close()}catch(e){}
  if(peer)try{peer.destroy()}catch(e){}
- pvp.role=null;pvp.conn='idle';pvp.roomCode='';pvp.joinCode='';pvp.match=null;pvp.solution=null;
+ pvp.role=null;pvp.conn='idle';pvp.hostPin='';pvp.guestPin='';pvp.roomCode='';pvp.joinCode='';pvp.match=null;pvp.solution=null;
  pvp.creating=false;pvp.lastEvent='';pvp.notes={};pvp.selected=0;pvp.noteMode=false;pvp.pendingMove=false;
  pvp.resultSaved=false;pvp.outcomeShown=null;pvp.lastLifeLoss=null;pvp.milestones=new Set();pvp.peerName=window.SUDOKU_LANG==='en'?'Opponent':'상대';
  pvpRandom.autoStart=false;pvpHideOutcome();pvpStatus('');
@@ -876,11 +889,14 @@ function pvpReadHostSettings(){
  if(!PVP_LEVELS[level]||!Number.isInteger(sec)||sec<5||sec>120||!Number.isInteger(min)||min<1||min>120||!Number.isInteger(hearts)||hearts<1||hearts>10){notify('입력 시간 5~120초, 전체 경기 1~120분, 하트 1~10개로 설정하세요.');return false}
  pvp.level=level;pvp.turnSeconds=sec;pvp.matchMinutes=min;pvp.hearts=hearts;return true
 }
-function pvpBindChannel(dc){
+function pvpBindChannel(dc,pin){
+ let verified=false;
  if(pvp.dc&&pvp.dc!==dc){try{dc.close()}catch(e){}return}
  pvp.dc=dc;
- dc.on('open',()=>{if(dc!==pvp.dc)return;pvp.conn='connected';pvp.creating=false;pvpSend({type:'hello',name:pvp.name});pvpStatus('상대와 연결되었습니다.')});
- dc.on('data',data=>{if(dc!==pvp.dc)return;try{const message=typeof data==='string'?JSON.parse(data):data;pvpReceived(message)}catch(e){console.warn('대결 데이터 처리에 실패했습니다.',e)}});
+ dc.on('open',()=>{if(dc!==pvp.dc)return;
+  if(!duelPeerMatches(dc,pin)){pvp.dc=null;dc.close();pvp.creating=false;pvp.conn='disconnected';pvpStatus(appText('초대받은 기기를 확인할 수 없어요.','Could not verify the invited device.'));return}
+  verified=true;pvp.conn='connected';pvp.creating=false;pvpSend({type:'hello',name:pvp.name,compact:1});pvpStatus('상대와 연결되었습니다.')});
+ dc.on('data',data=>{if(dc!==pvp.dc||!verified)return;try{const message=duelRead(dc,data);pvpReceived(message)}catch(e){console.warn('대결 데이터 처리에 실패했습니다.',e)}});
  dc.on('close',()=>{if(dc!==pvp.dc)return;pvp.dc=null;pvp.creating=false;
   if(!pvp.match&&pvp.role==='host'&&pvp.mode==='friend'&&pvp.roomCode){
    pvp.conn=pvp.peer?.open?'waiting':'reconnecting';
@@ -891,15 +907,16 @@ function pvpBindChannel(dc){
   pvpStatus(pvp.match?.finished?'경기가 종료되었습니다.':'연결이 끊어졌습니다.');});
  dc.on('error',()=>{if(dc!==pvp.dc)return;pvpStatus('연결이 불안정합니다.')});
 }
-function pvpSend(payload){if(pvp.dc?.open){try{pvp.dc.send(JSON.stringify(payload));return true}catch(e){pvpStatus('메시지 전송에 실패했습니다.');return false}}return false}
+function pvpSend(payload){return duelSend(pvp.dc,payload)}
 function pvpWatchConnection(peer){setTimeout(()=>{if(pvp.peer===peer&&pvp.conn==='connecting')pvpStatus(appText('연결이 늦어지고 있어요. 두 기기의 인터넷 연결을 확인해 주세요.','Taking longer to connect. Check the internet connection on both devices.'))},16000)}
 // PeerJS keeps data channels alive when its signaling socket disconnects.
 // Re-register the published ID without replacing channels for players already in the room.
 let resumeFriendRoom=()=>{};
-function registerFriendRoom(Peer,ready,accept){
+function registerFriendRoom(Peer,ready,accept,identity){
+ pvp.hostPin=identity?.pin||'';
  let initialAttempts=0,delay=500,timer=0;
  function register(code){
-  const peer=new Peer(PVP_ID_PREFIX+code,{config:{iceServers:PVP_ICE_SERVERS}});
+  const peer=new Peer(PVP_ID_PREFIX+code,{secure:true,config:identity?.config||{iceServers:PVP_ICE_SERVERS}});
   pvp.peer=peer;
   const ownsRoom=()=>pvp.peer===peer&&pvp.role==='host'&&pvp.mode==='friend';
   function recover(){
@@ -947,24 +964,24 @@ async function pvpHostCreate(){
  if(pvp.creating||pvp.role==='host'||!pvpReadHostSettings())return;
  pvpCaptureName();pvpConnectionClose();pvp.role='host';pvp.creating=true;pvp.conn='connecting';pvpStatus('4자리 초대 코드 등록 중…');
  try{
-  const Peer=await pvpLoadPeerJS();
+  const [Peer,identity]=await Promise.all([pvpLoadPeerJS(),duelIdentity()]);
   if(pvp.role!=='host'||!pvp.creating)return;
   registerFriendRoom(Peer,()=>{
    pvp.conn='waiting';pvpStatus('방이 준비되었습니다. 4자리 코드를 친구에게 알려주세요.');
-  },dc=>{if(pvp.dc)dc.close();else pvpBindChannel(dc)});
+  },dc=>{if(pvp.dc)dc.close();else pvpBindChannel(dc)},identity);
  }catch(e){pvp.creating=false;pvp.conn='disconnected';pvpStatus('방 개설 실패: '+e.message)}
 }
-async function pvpGuestJoin(){
+async function pvpGuestJoin(pin){
  if(pvp.creating)return;
  const code=String($('#pvpRoomCode')?.value||pvp.joinCode||'').trim();
  if(!/^\d{4}$/.test(code)){notify('4자리 숫자 코드를 입력하세요.');return}
- pvpCaptureName();pvpConnectionClose();pvp.role='guest';pvp.joinCode=code;pvp.creating=true;pvp.conn='connecting';pvpStatus('방 '+code+'에 연결 중…');
+ pvpCaptureName();pvpConnectionClose();pvp.role='guest';pvp.guestPin=pin||'';pvp.joinCode=code;pvp.creating=true;pvp.conn='connecting';pvpStatus('방 '+code+'에 연결 중…');
  try{const Peer=await pvpLoadPeerJS();if(pvp.role!=='guest'||pvp.joinCode!==code)return;
-  const peer=new Peer({config:{iceServers:PVP_ICE_SERVERS}});pvp.peer=peer;
+  const peer=new Peer({secure:true,config:{iceServers:PVP_ICE_SERVERS}});pvp.peer=peer;
   let retries=0;
   function connect(){
    if(pvp.peer!==peer||pvp.match||!pvp.creating)return;
-   pvpBindChannel(peer.connect(PVP_ID_PREFIX+code,{reliable:true,serialization:'json'}));
+   pvpBindChannel(peer.connect(PVP_ID_PREFIX+code,{reliable:true,serialization:'json'}),pin);
   }
   peer.on('open',()=>{connect();pvpWatchConnection(peer)});
   peer.on('error',e=>{
@@ -1125,7 +1142,7 @@ function pvpRenderMatch(){const m=pvp.match,idx=pvpLocalIdx(),self=m.players[idx
  const scoreCard=(p,local)=>{
   const who=local?idx:1-idx;const recentlyHit=pvp.lastLifeLoss?.who===who&&Date.now()-pvp.lastLifeLoss.at<750;
   const hearts=pvpHeartIcons(p.lives,m.maxLives,recentlyHit?pvp.lastLifeLoss.life:0);
-  return `<div class="pvp-score ${local?'me':''} ${recentlyHit?'life-hit':''}"><span class="name">${local?'나':'상대'}   ${escapeHtml(p.name)}</span><strong class="points">${p.score.toLocaleString('ko-KR')}</strong><div class="pvp-hearts" aria-label="남은 하트 ${p.lives}개">${hearts}</div></div>`
+  return `<div class="pvp-score ${local?'me':''} ${recentlyHit?'life-hit':''}"><span class="name">${local?appText('나','You'):appText('상대','Opponent')} · <span data-no-translate>${escapeHtml(p.name)}</span></span><strong class="points">${p.score.toLocaleString('ko-KR')}</strong><div class="pvp-hearts" aria-label="남은 하트 ${p.lives}개">${hearts}</div></div>`
  };
  return `<div class="pvp-match-heading"><div><span class="minititle">실시간 2인 대결</span><h2>${escapeHtml(cfg.name)} 스도쿠</h2><p>입력 ${m.turnMs/1000}초   경기 ${Math.round((m.endAt-m.startedAt)/60000)}분</p></div><span class="chip ${m.finished?'hard':''}">${m.finished?'대결 종료':'진행 중'}</span></div><div class="pvp-timers"><div class="pvp-timer-card"><span>남은 경기 시간</span><strong id="pvpMatchTime">00:00</strong></div><div class="pvp-timer-card move"><span>숫자 입력까지</span><strong id="pvpTurnTime">00:00</strong><div class="pvp-turnbar"><div id="pvpTurnProgress"></div></div></div></div><div class="pvp-scoreboards">${scoreCard(self,true)}${scoreCard(op,false)}</div><div class="pvp-board-wrap">${pvpBoardHtml()}</div>${pvpResultHtml()}<div class="pvp-numberpad">${Array.from({length:9},(_,i)=>`<button class="key" type="button" data-action="pvp-digit" data-digit="${i+1}" ${active?'':'disabled'}>${i+1}</button>`).join('')}</div><div class="pvp-btnrow"><button class="tool" data-action="pvp-erase" ${active?'':'disabled'}>지우기</button><button class="tool ${pvp.noteMode?'active':''}" data-action="pvp-note" ${active?'':'disabled'}>메모 ${pvp.noteMode?'켜짐':'꺼짐'}</button><button class="tool" data-action="pvp-leave">${m.finished?'연결 종료':'나가기'}</button></div>`
 }
@@ -1183,4 +1200,4 @@ setInterval(()=>{if(pvp.role==='host')pvpHostTick();if(state.view==='pvp')pvpClo
 
 window.addEventListener('pagehide',()=>{if(pvp.match&&!pvp.match.finished)pvpSend({type:'forfeit',id:pvp.match.id,who:pvpLocalIdx()})});
 setInterval(updateStopwatch,100);
-</script><script src="./assets/matchmaking.js"></script><script src="./assets/multiplayer-core.js"></script><script src="./assets/multiplayer-ui.js"></script><script src="./assets/app.js"></script></body></html>
+</script><script src="./assets/duel-transport.js"></script><script src="./assets/matchmaking.js"></script><script src="./assets/multiplayer-core.js"></script><script src="./assets/multiplayer-ui.js"></script><script src="./assets/app.js"></script></body></html>

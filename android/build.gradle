@@ -8,7 +8,7 @@ android {
         applicationId 'com.kkomaweb.sudokumate'
         minSdk 26
         targetSdk 35
-        versionCode 11
+        versionCode 12
         versionName '1.0.0'
     }
     buildFeatures { buildConfig true }
@@ -23,7 +23,7 @@ android {
 }
 
 def webAssets = tasks.register('prepareGameAssets', Exec) {
-    inputs.files(fileTree('../assets'), fileTree('vendor'), '../index.html', '../manifest.webmanifest', 'prepare_assets.py')
+    inputs.files(fileTree('../assets'), fileTree('vendor'), '../index.html', '../manifest.webmanifest', '../manifest.en.webmanifest', 'prepare_assets.py')
     def out = layout.buildDirectory.dir('generated/mateAssets').get().asFile
     outputs.dir(out)
     commandLine 'python3', 'prepare_assets.py', out

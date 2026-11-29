@@ -27,7 +27,7 @@ const appRead=key=>{try{return localStorage.getItem(key)}catch{return null}};
 const appWrite=(key,value)=>{try{localStorage.setItem(key,value)}catch{}};
 const friendSetup={players:2,team:false,level:'medium',hearts:3,turnSeconds:20,matchMinutes:11,advanced:false};
 let appWaiting;
-let waitingRequest=null;
+let waitingRequest=null,lastWaitingCheck=0;
 let tapMode='';
 let tapFilledCode='';
 let guideStep=0;
@@ -76,7 +76,7 @@ function renderHome(){
    <div class="solo-overview">
     <div class="board-stage">${homeBoard(resume||getPuzzle('b001'))}${guideButton()}</div>
     <div class="solo-intro">
-     <h1 id="soloTitle">${appText('혼자 풀기','Solo play')}</h1>
+     <h1 id="soloTitle">${appText('혼자 풀기','Play solo')}</h1>
      <p>${appText('쉬움부터 익스트림까지','From easy to extreme')}</p>
     </div>
     <div class="solo-stats" role="progressbar" aria-label="${stats}" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${completed}">
@@ -87,8 +87,8 @@ function renderHome(){
    <button type="button" class="solo-start" data-app-action="solo">${appText('문제 고르기','Choose a puzzle')}${appIcon('next')}</button>
   </section>
   <div class="mode-list">
-   ${homeMode('friends',appText('친구 대결','Friends'),'<small>'+appText('방 번호로 참가','Join by room code')+'</small>')}
-   ${homeMode('world',appText('월드 매칭','World Match'),'<small data-queue-count></small>')}
+   ${homeMode('friends',appText('친구 대결','Play with friends'),'<small>'+appText('방 번호로 참가','Join by room code')+'</small>')}
+   ${homeMode('world',appText('월드 매칭','Global matchmaking'),'<small data-queue-count></small>')}
   </div>
   ${resume?`<button type="button" class="home-resume" data-action="return-play" data-mode="${resumeMode}"><span class="resume-icon">${appIcon('play')}</span>
    <span><strong>${appText('이어 풀기','Continue')}</strong><small>${escapeHtml(resume.title)}</small></span>${appIcon('next')}</button>`:''}
@@ -201,7 +201,7 @@ function lobbyBackButton(text){
 }
 function worldLobby(){
  const busy=pvp.conn==='matching'||pvp.conn==='connecting'||pvpRandom.starting;
- return lobbyHeading(appText('월드 매칭','World Match'))+
+ return lobbyHeading(appText('월드 매칭','Global matchmaking'))+
   '<div class="lobby-card world-room"><span class="world-orb '+(busy?'is-searching':'')+'">'+appIcon('world')+'</span><span class="queue-tag" data-queue-count></span>'+
   '<h2>'+(busy?appText('상대를 찾는 중','Looking for an opponent'):appText('1:1 빠른 대결','Quick 1v1 match'))+'</h2>'+
   (busy||pvp.conn==='disconnected'?lobbyStatus():'<p class="room-note">'+appText('보통 난이도 · 하트 3개','Medium difficulty · 3 hearts')+'</p>')+
@@ -211,7 +211,7 @@ function worldLobby(){
 }
 function pvpRenderLobby(){
  if(pvp.mode==='random')return worldLobby();
- return lobbyHeading(appText('친구 대결','Friends'))+
+ return lobbyHeading(appText('친구 대결','Play with friends'))+
   (pvp.role?friendRoomWaiting():'<div class="friend-layout"><div>'+friendJoinForm()+
    '<div class="lobby-card lobby-profile">'+lobbyName()+'</div></div>'+friendSettings()+'</div>');
 }
@@ -233,6 +233,8 @@ async function appRefreshWaiting(){
  if(document.hidden||!(state.view==='home'||state.view==='pvp'&&pvp.mode==='random'))return;
  if(!/^https?:$/.test(location.protocol)){appWaiting=null;appUpdateLobby();return}
  if(waitingRequest)return waitingRequest;
+ if(Date.now()-lastWaitingCheck<20000)return;
+ lastWaitingCheck=Date.now();
  waitingRequest=(async()=>{
   try{
    const response=await fetch('/api/match?count=1',{cache:'no-store',signal:AbortSignal.timeout(5000)});
@@ -361,7 +363,7 @@ document.addEventListener('visibilitychange',()=>{
  syncTapRoom();
  if(!document.hidden)appRefreshWaiting();
 });
-setInterval(appRefreshWaiting,12000);
+setInterval(appRefreshWaiting,25000);
 const initialRenderPvp=pvpRender;
 pvpRender=function(){
  initialRenderPvp();
@@ -373,20 +375,22 @@ if(storedName)pvp.name=storedName;
 appSetupNavigation();
 render();
 window.SUDOKU_I18N?.initialize();
-function receiveRoomInvite(room){
- if(!/^\d{4}$/.test(room))return;
- pendingInvite=room;
+function receiveRoomInvite(invite){
+ const match=/^(\d{4})(?:#fp=([a-f0-9]{64}))?$/.exec(invite);
+ if(!match)return;
+ const [,room,pin]=match;
+ pendingInvite=invite;
  if(!inviteReady)return;
  pendingInvite=null;
  if($('#appGuide').open)$('#appGuide').close();
  if(pvp.mode==='friend' && pvp.conn!=='disconnected' &&
-    (pvp.roomCode===room || (pvp.role==='guest' && pvp.joinCode===room)))return;
+    ((pvp.roomCode===room && (!pin || pin===pvp.hostPin)) || (pvp.role==='guest' && pvp.joinCode===room && (!pin || pin===pvp.guestPin))))return;
  const join=()=>{
   if(pvp.match&&!pvp.match.finished)pvpLeaveMatch();
   pvpConnectionClose();
   endGameOver();endVictory();
   pvp.mode='friend';appFriendSettingsToGame();pvp.joinCode=room;
-  finishAppNavigation('pvp');pvpGuestJoin();
+  finishAppNavigation('pvp');pvpGuestJoin(pin);
  };
  if($('#appDialog').open)closeDialog();
  if(pvp.role && pvp.conn!=='disconnected' && !pvp.match?.finished){
@@ -396,7 +400,7 @@ function receiveRoomInvite(room){
  }else join();
 }
 const appInvite=new URLSearchParams(location.search).get('room');
-if(/^https?:$/.test(location.protocol)&&/^\d{4}$/.test(appInvite||''))pendingInvite=appInvite;
+if(/^https?:$/.test(location.protocol)&&/^\d{4}$/.test(appInvite||''))pendingInvite=appInvite+(location.hash.startsWith('#fp=')?location.hash:'');
 requestAnimationFrame(()=>setTimeout(()=>{
  $('#appSplash').hidden=true;
  inviteReady=true;

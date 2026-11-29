@@ -20,16 +20,19 @@ function networkPrefix(ip) {
     return '';
   }
 }
+let signingKey, roomsInitialized=false, lastCleanup=0;
 async function networkKey(db, prefix) {
-  await db.prepare('CREATE TABLE IF NOT EXISTS sudoku_nearby_key (id INTEGER PRIMARY KEY, secret TEXT NOT NULL)').run();
-  let row = await db.prepare('SELECT secret FROM sudoku_nearby_key WHERE id=1').first();
-  if (!row) {
-    await db.prepare('INSERT OR IGNORE INTO sudoku_nearby_key (id, secret) VALUES (1, ?)').bind(crypto.randomUUID()).run();
-    row = await db.prepare('SELECT secret FROM sudoku_nearby_key WHERE id=1').first();
+  if(!signingKey){
+    await db.prepare('CREATE TABLE IF NOT EXISTS sudoku_nearby_key (id INTEGER PRIMARY KEY, secret TEXT NOT NULL)').run();
+    let row = await db.prepare('SELECT secret FROM sudoku_nearby_key WHERE id=1').first();
+    if (!row) {
+      await db.prepare('INSERT OR IGNORE INTO sudoku_nearby_key (id, secret) VALUES (1, ?)').bind(crypto.randomUUID()).run();
+      row = await db.prepare('SELECT secret FROM sudoku_nearby_key WHERE id=1').first();
+    }
+    const bytes = new TextEncoder();
+    signingKey = await crypto.subtle.importKey('raw', bytes.encode(row.secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   }
-  const bytes = new TextEncoder();
-  const key = await crypto.subtle.importKey('raw', bytes.encode(row.secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC', key, bytes.encode(prefix))), byte => byte.toString(16).padStart(2, '0')).join('');
+  return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC', signingKey, new TextEncoder().encode(prefix))), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 async function handler({ request, env }) {
   const origin = request.headers.get('Origin');
@@ -48,13 +51,16 @@ async function handler({ request, env }) {
       }
     }
     const key = await networkKey(db, prefix);
-    await db.prepare(`CREATE TABLE IF NOT EXISTS sudoku_nearby_rooms (
-      network TEXT NOT NULL,
-      lease TEXT NOT NULL,
-      expires_at INTEGER NOT NULL,
-      PRIMARY KEY (network, lease)
-    )`).run();
-    await db.prepare('CREATE INDEX IF NOT EXISTS sudoku_nearby_expiry ON sudoku_nearby_rooms (expires_at)').run();
+    if(!roomsInitialized){
+      await db.prepare(`CREATE TABLE IF NOT EXISTS sudoku_nearby_rooms (
+        network TEXT NOT NULL,
+        lease TEXT NOT NULL,
+        expires_at INTEGER NOT NULL,
+        PRIMARY KEY (network, lease)
+      )`).run();
+      await db.prepare('CREATE INDEX IF NOT EXISTS sudoku_nearby_expiry ON sudoku_nearby_rooms (expires_at)').run();
+      roomsInitialized=true;
+    }
     const now = Date.now();
     if (!data) {
       const room = await db.prepare('SELECT 1 AS found FROM sudoku_nearby_rooms WHERE network=? AND expires_at>? LIMIT 1').bind(key, now).first();
@@ -63,11 +69,14 @@ async function handler({ request, env }) {
     if (data.action === 'close') {
       await db.prepare('DELETE FROM sudoku_nearby_rooms WHERE network=? AND lease=?').bind(key, data.lease).run();
     } else {
-      await db.batch([
-        db.prepare('DELETE FROM sudoku_nearby_rooms WHERE expires_at<=?').bind(now),
-        db.prepare(`INSERT INTO sudoku_nearby_rooms (network, lease, expires_at) VALUES (?, ?, ?)
-          ON CONFLICT(network, lease) DO UPDATE SET expires_at=excluded.expires_at`).bind(key, data.lease, now + LEASE_TIME),
-      ]);
+      const publish=db.prepare(`INSERT INTO sudoku_nearby_rooms (network, lease, expires_at) VALUES (?, ?, ?)
+        ON CONFLICT(network, lease) DO UPDATE SET expires_at=excluded.expires_at`).bind(key, data.lease, now + LEASE_TIME);
+      if (now-lastCleanup>=60000) {
+        await db.batch([db.prepare('DELETE FROM sudoku_nearby_rooms WHERE expires_at<=?').bind(now), publish]);
+        lastCleanup=now;
+      } else {
+        await publish.run();
+      }
     }
     return json({ ok: true });
   } catch (error) {

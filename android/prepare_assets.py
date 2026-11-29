@@ -8,7 +8,8 @@ out = pathlib.Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
 shutil.copytree(root / 'assets', out / 'assets', dirs_exist_ok=True)
 shutil.copytree(root / 'android/vendor', out / 'assets', dirs_exist_ok=True)
-shutil.copy(root / 'manifest.webmanifest', out)
+for manifest in root.glob('manifest*.webmanifest'):
+    shutil.copy(manifest, out)
 p = out / 'index.html'
 s = (root / 'index.html').read_text()
 s,n=re.subn(r'<script async src="https://pagead2\.googlesyndication\.com/[^>]+></script>', '', s)

@@ -20,8 +20,60 @@
   "하트를 모두 썼어요": "Out of hearts",
   "영상 보고 하트 1개 받기": "Watch for 1 heart"
 });
+  Object.assign(translations, {
+  "다른 문제 풀기": "Choose another puzzle",
+  "스도쿠 메이트": "Sudoku Mate",
+  "문제 선택": "Choose a puzzle",
+  "기록": "History",
+  "완료 기록": "History",
+  "타임어택 완료": "Time attack complete",
+  "직접 만들기": "Create a puzzle",
+  "문제 번호 검색 (예: 125)": "Search by puzzle number (e.g. 125)",
+  "고정 숫자": "Given",
+  "최근 풀던 문제": "Puzzles in progress",
+  "내 문제": "My puzzles",
+  "시작 전": "Not started",
+  "승리!": "You won!",
+  "불러오는 중": "Loading",
+  "대기열에 연결 중입니다.": "Joining the queue…",
+  "4자리 초대 코드 등록 중…": "Creating your room…",
+  "상대를 기다리는 중입니다.": "Waiting for an opponent…",
+  "연결 오류가 발생했습니다. 다시 시도해 주세요.": "Couldn’t connect. Please try again.",
+  "올바르지 않은 대기열 상태": "The queue returned an unexpected response.",
+  "매칭 서버 오류": "Matchmaking is temporarily unavailable.",
+  "매칭 서버 응답을 읽을 수 없습니다.": "Couldn’t read the matchmaking response.",
+  "매칭 서버 응답이 잘못되었습니다.": "The matchmaking service returned an unexpected response.",
+  "대기열 등록이 만료되었습니다.": "Your spot in the queue expired. Try again.",
+  "이미 대기열에 등록된 연결입니다.": "You’re already in the queue.",
+  "Cloudflare D1 바인딩 MATCH_DB가 필요합니다.": "Matchmaking is temporarily unavailable.",
+  "요청 출처가 일치하지 않습니다.": "This request could not be verified.",
+  "매칭 서버에서 오류가 발생했습니다.": "Matchmaking is temporarily unavailable.",
+  "유효하지 않은 연결 ID입니다.": "This connection could not be verified.",
+  "잘못된 대기열 토큰입니다.": "Your queue session is no longer valid.",
+  "랜덤 매칭은 HTTPS 웹사이트에서 사용할 수 있습니다.": "Open the secure website to use matchmaking.",
+  "풀이 시간": "Time played",
+  "겹치는 숫자를 고치면 저장할 수 있어요.": "Remove duplicate numbers to save your puzzle.",
+  "하트 소진": "Out of hearts",
+  "남은 하트": "Hearts left",
+  "입력한 숫자와 메모를 지웁니다. 완료 기록은 유지됩니다.": "Clear the entries and notes for this puzzle? Your completion record will be kept.",
+  "결과 보기": "View results",
+  "시간 설정": "Time limits",
+  "플레이 방법": "How to play",
+  "대결 기록": "Match history",
+  "방 연결 서버와 통신이 끊겼습니다.": "Disconnected from the room server.",
+  "해당 방을 찾지 못했습니다. 코드를 확인하세요.": "Room not found. Check the room code.",
+  "요청 크기 초과": "The request is too large.",
+  "지원하지 않는 메서드입니다.": "This action isn’t supported.",
+  "지원하지 않는 요청입니다.": "This request isn’t supported."
+});
   const normalizedLookup = new Map(Object.entries(translations).map(([k,v])=>[k.replace(/\s+/g," ").trim(),v]));
   const dynamicRules = [
+    [/^(\d+)행 (\d+)열 (오답 숫자|입력 숫자) (\d+)$/,m=>"Row "+m[1]+", column "+m[2]+", "+(m[3]==="오답 숫자"?"incorrect entry ":"entry ")+m[4]],
+    [/^(\d+)행 (\d+)열 빈칸 메모 있음$/,m=>"Row "+m[1]+", column "+m[2]+", empty cell with notes"],
+    [/^남은 하트 (\d+)개$/,m=>m[1]+(m[1]==="1"?" heart left":" hearts left")],
+    [/^참가자 대기 (.+)$/,m=>"Waiting for players · "+m[1]],
+    [/^대결 퍼즐 (.+)$/,m=>translate(m[1])+" duel puzzle"],
+
     [/^홍보 영상 보고 하트 1개 받기\s*(\d+)\/(\d+)$/,m=>"Watch video to get 1 heart ("+m[1]+"/"+m[2]+")"],
     [/^내 스도쿠 (\d+)$/,m=>"My Sudoku "+m[1]],
     [/^스도쿠 (\d+)$/,m=>"Sudoku "+m[1]],
@@ -95,10 +147,10 @@
     [/^입력 (\d+)초 전체 (\d+)분 하트 (\d+)개$/,m=>"Move time "+m[1]+" sec. Match "+m[2]+" min. Hearts "+m[3]],
     [/^(.+) \/ 입력 (\d+)초 \/ 전체 (\d+)분 \/ 하트 (\d+)개$/,m=>m[1]+" / Move time "+m[2]+" sec / Match "+m[3]+" min / "+m[4]+" hearts"],
     [/^방 (\d{4})에 연결 중…$/,m=>"Connecting to room "+m[1]+"…"],
-    [/^방 개설 실패: (.+)$/,m=>"Could not create room: "+m[1]],
-    [/^입장 실패: (.+)$/,m=>"Could not join: "+m[1]],
-    [/^연결 실패: (.+)$/,m=>"Connection failed: "+m[1]],
-    [/^매칭 오류: (.+)$/,m=>"Matchmaking error: "+m[1]],
+    [/^방 개설 실패: (.+)$/,m=>"Could not create room: "+translate(m[1])],
+    [/^입장 실패: (.+)$/,m=>"Could not join: "+translate(m[1])],
+    [/^연결 실패: (.+)$/,m=>"Connection failed: "+translate(m[1])],
+    [/^매칭 오류: (.+)$/,m=>"Matchmaking error: "+translate(m[1])],
     [/^(.+)점 상대 (.+)점$/,m=>m[1]+" points. Opponent "+m[2]+" points"]
   ];
   const beforeAfter = /^(\s*)([\s\S]*?)(\s*)$/;
@@ -113,6 +165,7 @@
     const directlyTranslated=normalizedLookup.has(normal);
     let result=normalizedLookup.get(normal);
     if(result===undefined)result=normalizedLookup.get(target);
+    if(result===undefined && /[.!?]$/.test(target))result=normalizedLookup.get(target.slice(0,-1));
     if(result===undefined) {
       for(const [pattern,formatter] of dynamicRules){
         const match=target.match(pattern);
