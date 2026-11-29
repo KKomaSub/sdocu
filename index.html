@@ -297,7 +297,7 @@ function render(){
  navUpdate();
  if(state.view==='home')renderHome();
  else if(state.view==='pvp')pvpRender();
- else if(state.view==='play'){renderPlay();showGameOver()}
+ else if(state.view==='play')renderPlay();
  else if(state.view==='catalog')renderCatalog();
  else if(state.view==='custom')renderCustom();
  else if(state.view==='history')renderHistory();
@@ -441,7 +441,7 @@ function finishSelfVideoAd(rewarded){let req=adRequest;if(!req||req.finished)ret
    run.activeMs=run.finalMs;run.finishedAt=0;run.finalMs=0;run.status='running';checkpointClocks();endGameOver();
    hintPreview=null;persist();renderPlay()
   }
- }else{persist();if(req.reward==='revive'&&timeMode()&&runOf(req.puzzleId)?.status==='lost')showGameOver()}
+ }else{persist();if(req.button.dataset.adSlot==='result'&&adRequestValid(req)&&req.viewButton===$('#main [data-ad-slot="board"]'))showGameOver()}
 }
 function stopSelfVideoAd(){finishSelfVideoAd(false)}
 function handleVideoSeeking(){const req=adRequest,video=$('#selfAdVideo');if(!req||req.finished)return;
@@ -518,7 +518,7 @@ function requestRewardAd(reward,button){if(window.MATE_ANDROID){requestNativeAd(
  if(reward==='revive'){
   if(run.status!=='lost'||run.lives!==0)return
  }else return;
- const req={reward,puzzleId:puz.id,runRef:run,finished:false,startedAt:Date.now(),maxPlayed:0,button,content:button.innerHTML};
+ const req={reward,puzzleId:puz.id,runRef:run,finished:false,startedAt:Date.now(),maxPlayed:0,button,viewButton:$('#main [data-ad-slot="board"]'),content:button.innerHTML};
  adRequest=req;button.disabled=true;button.setAttribute('aria-busy','true');
  button.innerHTML='<i class="ad-spinner" aria-hidden="true"></i><span>'+appText('불러오는 중','Loading')+'</span>';
  const overlay=$('#selfAdOverlay'),video=$('#selfAdVideo');
@@ -534,10 +534,11 @@ function requestRewardAd(reward,button){if(window.MATE_ANDROID){requestNativeAd(
 }
 function recordTimeAttackWin(puz,run){let when=Date.now();run.finalMs=Math.max(1,elapsedAttack(run));run.status='won';run.finishedAt=when;clockAnchors.delete(run);let old=state.timeAttackBests[puz.id],improved=!old||run.finalMs<old.bestMs;
  if(improved)state.timeAttackBests[puz.id]={bestMs:run.finalMs,at:when,title:puz.title,level:puz.level};persist();renderPlay();launchVictory(puz.title,formatElapsed(run.finalMs)+(improved?' — '+appText('새 최고 기록','New personal best'):''));}
+let gameOverTimer;
 function loseTimeAttackLife(index){const run=runOf(state.activeId),puz=getPuzzle(state.activeId);if(!run||run.status!=='running')return;
  run.lives=Math.max(0,run.lives-1);if(!run.lives){run.finalMs=elapsedAttack(run);run.status='lost';run.finishedAt=Date.now();clockAnchors.delete(run)}
  persist();renderPlay();let boardCell=$(`#main .cell[data-index="${index}"]`);boardCell?.classList.add('hit-error');let hearts=$('#main .attack-hearts');hearts?.classList.add('damage-shake');hearts?.querySelector(`[data-life="${run.lives+1}"]`)?.classList.add('heart-lost');
- if(run.lives===0)setTimeout(()=>{if(runOf(state.activeId)===run)showGameOver()},400)}
+ if(run.lives===0)gameOverTimer=setTimeout(()=>{if(runOf(state.activeId)===run)showGameOver()},400)}
 function showGameOver(){
  const run=runOf(state.activeId);
  if(state.view!=='play'||!timeMode()||run?.status!=='lost')return;
@@ -547,7 +548,7 @@ function showGameOver(){
  $('#reviveAdBtn').parentElement.querySelector('.ad-error')?.remove();
  $('#gameOver').hidden=false;
 }
-function endGameOver(){$('#gameOver').hidden=true}
+function endGameOver(){clearTimeout(gameOverTimer);$('#gameOver').hidden=true}
 function heartHtml(lives){return `<span class="attack-hearts" role="img" aria-label="${appText(`남은 하트 ${lives}개`,`${lives} hearts left`)}">${Array.from({length:3},(_,i)=>`<svg data-life="${i+1}" viewBox="0 0 24 24" aria-hidden="true" class="${i<lives?'':'empty'}"><path d="M20.8 4.6a5.7 5.7 0 0 0-8.1 0L12 5.3l-.7-.7a5.7 5.7 0 0 0-8.1 8.1L12 21l8.8-8.3a5.7 5.7 0 0 0 0-8.1Z"/></svg>`).join('')}</span>`}
 
 function showHint(){let puz=getPuzzle(state.activeId),r=timeMode()?runOf(puz.id):null,p=timeMode()?r:ensureProgress(puz.id);
