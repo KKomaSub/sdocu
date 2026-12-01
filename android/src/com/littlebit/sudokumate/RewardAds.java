@@ -1,4 +1,4 @@
-package com.kkomaweb.sudokumate;
+package com.littlebit.sudokumate;
 
 import android.app.Activity;
 import android.os.Handler;

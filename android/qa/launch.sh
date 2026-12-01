@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-pkg=com.kkomaweb.sudokumate
+pkg=com.littlebit.sudokumate
 tools="$ANDROID_HOME/build-tools/35.0.0"
 apk=$(find "$RUNNER_TEMP/mate" -name '*-unsigned.apk' -print -quit)
 keytool -genkeypair -keystore "$RUNNER_TEMP/emulator.p12" -alias emulator -keyalg RSA -validity 2 -storepass android -keypass android -dname CN=Emulator

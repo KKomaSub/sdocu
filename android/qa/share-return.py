@@ -9,8 +9,8 @@ import time
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile
 
-pkg = 'com.kkomaweb.sudokumate'
-receiver = 'com.kkomaweb.sharetest'
+pkg = 'com.littlebit.sudokumate'
+receiver = 'com.littlebit.sharetest'
 sdk = Path(os.environ['ANDROID_HOME'])
 tools = sdk / 'build-tools/35.0.0'
 # Only the emulator copy uses a deterministic signaling transport. The game

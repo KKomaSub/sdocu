@@ -1,4 +1,4 @@
-package com.kkomaweb.sudokumate;
+package com.littlebit.sudokumate;
 
 import android.nfc.cardemulation.HostApduService;
 import android.os.Bundle;

@@ -2,13 +2,13 @@ plugins {
     id 'com.android.application' version '8.12.3'
 }
 android {
-    namespace 'com.kkomaweb.sudokumate'
+    namespace 'com.littlebit.sudokumate'
     compileSdk 36
     defaultConfig {
-        applicationId 'com.kkomaweb.sudokumate'
+        applicationId 'com.littlebit.sudokumate'
         minSdk 26
         targetSdk 36
-        versionCode 17
+        versionCode 18
         versionName '1.0.0'
     }
     buildFeatures { buildConfig true }

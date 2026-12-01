@@ -34,6 +34,10 @@ jobs:
           if-no-files-found: error
   launch:
     needs: apk
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [31, 36]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -46,7 +50,7 @@ jobs:
         run: sudo chmod 666 /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 36
+          api-level: ${{ matrix.api-level }}
           arch: x86_64
           target: google_apis
           disable-animations: true

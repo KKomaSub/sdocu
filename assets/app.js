@@ -237,9 +237,7 @@ async function appRefreshWaiting(){
  lastWaitingCheck=Date.now();
  waitingRequest=(async()=>{
   try{
-   const response=await fetch('/api/match?count=1',{cache:'no-store',signal:AbortSignal.timeout(5000)});
-   if(!response.ok)throw new Error('Queue unavailable');
-   const result=await response.json();
+   const result=await fetchMatchJSON('/api/match?count=1',{cache:'no-store'},5000);
    if(!Number.isSafeInteger(result.waiting)||result.waiting<0)throw new Error('Invalid queue count');
    appWaiting=result.waiting;
   }catch{appWaiting=null}

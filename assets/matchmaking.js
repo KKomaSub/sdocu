@@ -2,21 +2,26 @@
 // Cloudflare Pages Functions + D1 random matchmaking. Friend invites stay PeerJS-only.
 pvpRandom.generation = 0;
 pvpRandom.token = null;
+async function fetchMatchJSON(path, options, timeout) {
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),timeout);
+ try{
+  const response=await fetch(path,{...options,signal:controller.signal});
+  let data;
+  try{data=await response.json()}
+  catch{throw Error('매칭 서버 응답을 읽을 수 없습니다.')}
+  if(!response.ok)throw Error(data?.error||'매칭 서버 오류');
+  return data;
+ }finally{clearTimeout(timer)}
+}
 function pagesMatchAPI(method, body, token) {
  const path = '/api/match' + (token ? '?token=' + encodeURIComponent(token) : '');
- return fetch(path, {
+ return fetchMatchJSON(path, {
   method, cache: 'no-store',
   headers: body ? {'Content-Type':'application/json'} : {},
-  signal: AbortSignal.timeout(10000),
   keepalive: body?.action==='leave',
   body: body ? JSON.stringify(body) : undefined,
- }).then(async response => {
-  let obj;
-  try { obj = await response.json(); }
-  catch { throw Error('매칭 서버 응답을 읽을 수 없습니다.'); }
-  if(!response.ok) throw Error(obj.error || '매칭 서버 오류');
-  return obj;
- });
+ },10000);
 }
 function pvpRandomStop(){
  const q=pvpRandom,token=q.token;
