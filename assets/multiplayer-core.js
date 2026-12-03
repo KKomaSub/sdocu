@@ -80,14 +80,13 @@ function multiSnapshot(event='',hit=null){
 function multiStart(){
  if(!multi.active||!multi.host||pvp.match)return;
  const n=multiFormats[multi.format].count,team=multi.format==='team4';
- const givens=randomPuzzle(pvp.level),sol=findSudokuSolution(givens)?.solution;
- if(!sol){notify(multiT('스도쿠 생성 실패','Could not generate Sudoku'));return}
+ const {givens,solution}=randomPuzzle(pvp.level);
  const now=Date.now(),start=now+5000,turn=Number(pvp.turnSeconds)*1000,limit=Number(pvp.matchMinutes)*60000,lives=Number(pvp.hearts);
  const places=team?multiShuffle([0,1,2,3]):[0,1,2,3];
  const players=Array.from({length:n},(_,i)=>({name:multi.names[i]||'Player',team:team?(places.indexOf(i)<2?0:1):i,left:false}));
  const groups=Array.from({length:team?2:n},()=>({answers:EMPTY,mistakes:EMPTY,score:0,lives,deadline:start+turn,correct:0,wrong:0,timeouts:0,done:false}));
  pvp.match={id:'mm'+now.toString(36)+multiRand(100000),format:multi.format,level:pvp.level,givens,startedAt:start,endAt:start+limit,turnMs:turn,maxLives:lives,players,groups,finished:false,winner:null,reason:''};
- multi.solution=sol;multi.notes={};multi.pending=false;multi.saved=false;multi.seat=0;
+ multi.solution=solution;multi.notes={};multi.pending=false;multi.saved=false;multi.seat=0;
  pvp.selected=Math.max(0,givens.indexOf('0'));pvp.clockOffset=0;pvp.outcomeShown=null;
  for(const dc of multi.channels.values())multiWire(dc,{type:'multi-start',match:pvp.match,hostNow:now});
  pvpRender();
@@ -199,7 +198,7 @@ pvpReceived=function(m){
  }
  if(m?.type==='multi-error'&&pvp.role==='guest'){const full=m.code==='full'||['Room full.','방이 가득 찼습니다.'].includes(m.text);notify(full?multiT('방이 가득 찼어요.','This room is full.'):multiT('이미 시작한 대결이에요.','This match has already started.'));return}
  if(m?.type==='multi-start'&&pvp.role==='guest'){
-  if(!multiValid(m.match)||!multi.active||multi.seat>=m.match.players.length)return;
+  if(!multiValid(m.match)||!multi.active||multi.seat>=m.match.players.length||!pvpAcceptPuzzle(m.match.givens))return;
   pvp.match=m.match;multi.format=m.match.format;multi.pending=false;multi.saved=false;multi.notes={};
   pvp.clockOffset=(Number(m.hostNow)||Date.now())-Date.now();pvp.selected=Math.max(0,m.match.givens.indexOf('0'));pvp.outcomeShown=null;pvp.conn='connected';pvpRender();return;
  }
